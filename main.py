@@ -339,6 +339,23 @@ def art_golf(s, x, y, w, h):
     s.circle(x + 116, y + 84, 5, WHITE)
 
 
+def art_columns(s, x, y, w, h):
+    s.tri(x + 20, y + 26, x + 140, y + 26, x + 80, y + 6, NAVY)
+    s.rect(x + 28, y + 32, 12, 52, NAVY)
+    s.rect(x + 74, y + 32, 12, 52, NAVY)
+    s.rect(x + 120, y + 32, 12, 52, NAVY)
+    s.rect(x + 16, y + 86, w - 32, 6, NAVY)
+    s.rect(x + 8, y + h - 8, w - 16, 8, RED)
+
+
+def art_candle(s, x, y, w, h):
+    s.rect(x + 70, y + 30, 20, 60, (90, 40, 120))
+    s.circle(x + 80, y + 22, 8, (255, 190, 60))
+    s.circle(x + 80, y + 24, 4, (255, 230, 120))
+    s.rect(x + 58, y + 90, 44, 6, GOLD)
+    s.rect(x + 8, y + h - 8, w - 16, 8, (90, 40, 120))
+
+
 def art_map(s, x, y, w, h):
     """Rough world map: ocean, continent blobs, numbered dots."""
     s.rect(x, y, w, h, (214, 230, 240))
@@ -368,7 +385,7 @@ def art_map(s, x, y, w, h):
         (-3.7, 40.4, "1", 0, 0), (11.3, 44.5, "2", 0, 0),
         (6.1, 46.2, "3", -18, -11), (51.5, 25.5, "4", 0, 0),
         (-118.2, 34.0, "5", 0, 0), (151.2, -33.9, "6", 0, 0),
-        (55.3, 25.2, "7", 18, 12),
+        (55.3, 25.2, "7", 18, 12), (158.1, 53.7, "8", 0, 0),
     ]
     for lon, lat, num, ox, oy in dots:
         dx = x + int((lon + 180.0) / 360.0 * w)
@@ -413,6 +430,7 @@ BRIEF_LEFT = [
     "DAVIS CUP: SPAIN FAVOURITES; ALCARAZ ON 15-MATCH WIN STREAK",
     "CHESS: GAMES 15:00 CET DAILY; MATCH RUNS TO 12 DECEMBER",
     "QATAR GP: 57 LAPS, 308.6 KM; 27-LAP TYRE LIMIT FORCES 2 STOPS",
+    "SPAIN: TURNOUT UPDATES 14:30 + 18:30; RESULTS PRESSER 22:30",
 ]
 
 BRIEF_RIGHT = [
@@ -420,12 +438,13 @@ BRIEF_RIGHT = [
     "AUS PGA: CAMERON SMITH FADED (74); ADAM SCOTT 65, 7 BACK",
     "AUS PGA: NOREN HAS 12 DP WORLD TOUR WINS; CHASING FIRST SINCE 2025",
     "DUBAI 7S: SVNS SEASON OPENER; NZ DEFENDING CHAMPIONS",
-    "ADVENT: FIRST SUNDAY, YEAR B; THEME HOPE; READINGS MARK 13",
+    "KAMCHATKA: M6.7 QUAKE, 188KM DEEP, NO DAMAGE REPORTED",
     "USC: JORDAN 124 YDS, 3 TDS; UCLA 10-2, NEEDS INDIANA LOSS *",
     "GEORGIA 63-0 BIGGEST ROUT IN THE RIVALRY'S HISTORY *",
     "OHIO STATE: JEREMIAH SMITH SETS BIG TEN TD RECORD *",
     "BYU: BACHMEIER 3 PASS TDS + 1 RUSHING V CINCINNATI *",
     "LA QUAKE: 3.7 MILES OFF MANHATTAN BEACH, 7.6 MILES DEEP *",
+    "CHESS: GAME 5 TODAY, SINDAROV WHITE, SCORE 2-2",
 ]
 
 
@@ -446,7 +465,7 @@ def build():
 
     # Hero: Spain votes
     hy = 106
-    hh = 180
+    hh = 172
     s.rect(MX, hy, CW, hh, WHITE)
     s.frame(MX, hy, CW, hh, INK, 2)
     s.rect(MX, hy, CW, 6, RED)
@@ -469,22 +488,22 @@ def build():
     gap = 16
     xs = [MX, MX + pw + gap, MX + 2 * (pw + gap)]
     ph = 190
-    row_a = 294
-    row_b = 490
+    row_a = 286
+    row_b = 484
     panel(s, xs[0], row_a, pw, ph, "DAVIS CUP FINAL TODAY", [
         "ITALY V SPAIN * 15:00 CET, BOLOGNA",
         "REMATCH OF LAST YEAR'S FINAL;",
         "ITALY CHASE A 4TH STRAIGHT TITLE",
-        "ALCARAZ BEAT FERY 6-2, 6-1 *",
-        "JODAR BEAT NORRIE 6-2, 7-5 *",
+        "SPAIN BEAT GB 2-0 IN SAT'S SEMI *",
+        "ALCARAZ WON 6-2, 6-1; JODAR 6-2, 7-5 *",
     ], art_tennis)
-    panel(s, xs[1], row_a, pw, ph, "CHESS: GAME 5 TODAY", [
-        "GUKESH V SINDAROV * GAME 5",
-        "15:00 CET, GENEVA * 2-2 AFTER",
-        "FOUR DRAWS; SINDAROV HAS WHITE",
-        "MATCH AT THE BODMER LIBRARY",
-        "UP TO 14 GAMES, TO 12 DECEMBER",
-    ], art_chess)
+    panel(s, xs[1], row_a, pw, ph, "FIRST SUNDAY OF ADVENT", [
+        "FIRST SUNDAY OF ADVENT",
+        "NEW LITURGICAL YEAR BEGINS",
+        "YEAR B * THEME: HOPE",
+        "READINGS: MARK 13:33-37",
+        "CHURCHES LIGHT THE FIRST CANDLE",
+    ], art_candle)
     panel(s, xs[2], row_a, pw, ph, "QATAR GP: RACE TODAY", [
         "RACE TODAY * 19:00 LOCAL, LUSAIL",
         "57 LAPS * PENULTIMATE ROUND",
@@ -492,19 +511,19 @@ def build():
         "ANTONELLI 2ND, NORRIS 3RD",
         "ANTONELLI ALREADY CHAMPION",
     ], art_racecar)
-    panel(s, xs[0], row_b, pw, ph, "SATURDAY NIGHT FOOTBALL *", [
-        "USC 45, UCLA 10 * ROSE BOWL",
-        "JORDAN 3 TDS; UCLA'S TITLE HOPES",
-        "HANG BY A THREAD",
-        "GEORGIA 63, GEORGIA TECH 0 *",
-        "OHIO STATE 45, MICHIGAN 0 *",
-    ], art_football)
-    panel(s, xs[1], row_b, pw, ph, "LOS ANGELES SHAKEN *", [
-        "5.0 QUAKE OFF MANHATTAN BEACH",
-        "40+ AFTERSHOCKS; BIGGEST 4.5",
-        "15.8M PEOPLE FELT THE SHAKING",
-        "USGS: 5% CHANCE OF A BIGGER ONE",
-        "BIGGEST IN LA SINCE 2014",
+    panel(s, xs[0], row_b, pw, ph, "SPAIN: THE STAKES", [
+        "FEIJOO'S PP V SANCHEZ'S PSOE",
+        "HOUSING + IMMIGRATION LED THE",
+        "CAMPAIGN; 38.6M CALLED TO VOTE",
+        "PP + VOX POLLED ABOVE 176 SEATS",
+        "FIRST RESULTS AFTER 21:00 CET",
+    ], art_columns)
+    panel(s, xs[1], row_b, pw, ph, "TWO QUAKES, ONE NIGHT", [
+        "KAMCHATKA 6.7 AT 01:15 SUN LOCAL",
+        "62 KM NW OF YELIZOVO, 188 KM DEEP",
+        "NO DAMAGE REPORTED, NO TSUNAMI",
+        "LA 5.0 OFF MANHATTAN BEACH *",
+        "15.8M FELT IT; 40+ AFTERSHOCKS *",
     ], art_quake)
     panel(s, xs[2], row_b, pw, ph, "SPORT SUNDAY", [
         "AUS PGA FINAL ROUND, SYDNEY",
@@ -515,7 +534,7 @@ def build():
     ], art_golf)
 
     # Day-ahead timeline
-    ty = 688
+    ty = 682
     s.rect(MX, ty, CW, 48, WHITE)
     s.frame(MX, ty, CW, 48, INK, 2)
     s.text(MX + 10, ty + 6, "THE DAY AHEAD (UTC)", 1, RED)
@@ -524,7 +543,7 @@ def build():
            1, INK)
 
     # World map + legend
-    my = 744
+    my = 738
     mh = 120
     s.rect(MX, my, CW, mh, WHITE)
     s.frame(MX, my, CW, mh, INK, 2)
@@ -538,25 +557,26 @@ def build():
         "5 LOS ANGELES: QUAKE *",
         "6 SYDNEY: AUS PGA FINAL",
         "7 DUBAI: SEVENS FINALS",
+        "8 KAMCHATKA: M6.7 QUAKE",
     ]
-    ly = my + 22
+    ly = my + 20
     for ln in legend:
         s.text(MX + 668, ly, ln, 1, INK)
-        ly += 13
+        ly += 12
 
     # World in brief
-    by = 880
+    by = 866
     s.text(MX, by, "WORLD IN BRIEF", 1, RED)
     s.hline(MX, by + 11, CW, INK)
     ry = by + 16
-    for i in range(10):
+    for i in range(11):
         s.text(MX, ry, BRIEF_LEFT[i], 1, INK)
         s.text(MX + 500, ry, BRIEF_RIGHT[i], 1, INK)
         ry += 11
     fy = ry + 2
     s.hline(MX, fy, CW, INK)
     s.text(MX, fy + 5,
-           "SOURCES: REUTERS, BBC, AP, CHESS.COM, GOLF AUSTRALIA, F1, WORLD RUGBY * BUILT 29 NOV 2026 * MAKE.FUN NEWS-IMAGE-20261129",
+           "SOURCES: REUTERS, BBC, AP, USGS, FOX WEATHER, CHESS.COM, GOLF AUSTRALIA, F1, WORLD RUGBY * BUILT 29 NOV 2026 * MAKE.FUN NEWS-IMAGE-20261129",
            1, GREY)
     return s
 

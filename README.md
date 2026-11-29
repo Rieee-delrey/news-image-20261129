@@ -15,11 +15,13 @@ own shape drawing, own PNG writer). No network, runs twice byte-identical.
 - **Hero: Spain votes today** — snap general election, polls 09:00-20:00 CET,
   38.6m voters, 350 seats, PP leading the polls, Vox able to enter national
   government for the first time since Franco.
-- **Panels:** Davis Cup final (Italy v Spain, Bologna), chess World
-  Championship game 5 (Gukesh v Sindarov, Geneva, 2-2), Qatar Grand Prix
-  (Russell on pole, Lusail), Saturday-night college football, the Los Angeles
-  5.0 earthquake, and sport Sunday (Australian PGA final round, Dubai 7s
-  finals, first Sunday of Advent).
+- **Panels:** Davis Cup final (Italy v Spain, Bologna), first Sunday of
+  Advent (new liturgical year, theme Hope), Qatar Grand Prix (Russell on
+  pole, Lusail), Spain: the stakes (PP v PSOE, housing and immigration,
+  PP + Vox above 176 seats in the polls), the Los Angeles 5.0 earthquake,
+  and sport Sunday (Australian PGA final round, Dubai 7s finals). Chess
+  World Championship game 5 (Gukesh v Sindarov, Geneva, 2-2) is in the
+  brief and the day-ahead timeline.
 - **World map** with 7 numbered dots, a UTC timeline of the day ahead, and
   a 20-item World in Brief.
 - **Date check on the page:** every story happened or was first reported on
