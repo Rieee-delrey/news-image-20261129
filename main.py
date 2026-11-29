@@ -77,7 +77,7 @@ FONT = {
     '6': ("00110", "01000", "10000", "11110", "10001", "10001", "01110"),
     '7': ("11111", "00001", "00010", "00100", "01000", "01000", "01000"),
     '8': ("01110", "10001", "10001", "01110", "10001", "10001", "01110"),
-    '9': ("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
+    '9': ("01110", "10001", "10001", "11111", "00001", "00010", "01100"),
     ' ': ("00000", "00000", "00000", "00000", "00000", "00000", "00000"),
     '.': ("00000", "00000", "00000", "00000", "00000", "01100", "01100"),
     ',': ("00000", "00000", "00000", "00000", "01100", "00100", "01000"),
@@ -319,13 +319,13 @@ def panel(sh, x, y, w, h, title, color, lines, art):
 def build():
     sh = Sheet(W, H, PAPER)
 
-    # ---- masthead
-    sh.fill_rect(MX, 12, CW, 66, NAVY)
-    sh.fill_rect(MX, 78, CW, 4, GOLD)
+    # ---- masthead (date at scale 4: 28px glyphs, legible at 300-512px)
+    sh.fill_rect(MX, 12, CW, 70, NAVY)
+    sh.fill_rect(MX, 82, CW, 4, GOLD)
     sh.text(MX + 14, 26, "VOL. 1 - NO. 333", 1, WHITE)
     sh.text(MX + CW - 14 - text_width("PRICE: FREE", 1), 26, "PRICE: FREE", 1, WHITE)
-    sh.center(MX + CW // 2, 20, "THE WORLD TODAY", 4, WHITE)
-    sh.center(MX + CW // 2, 54, "SUNDAY 29 NOVEMBER 2026", 2, GOLD)
+    sh.center(MX + CW // 2, 16, "THE WORLD TODAY", 4, WHITE)
+    sh.center(MX + CW // 2, 50, "SUNDAY 29 NOVEMBER 2026", 4, GOLD)
 
     # ---- hero: Spain election results
     hx, hy, hw, hh = MX, 86, CW, 176
@@ -563,11 +563,11 @@ def build():
         sh.text(bx + 10 + 500, yy, "- " + b, 1, INK)
         yy += 10
 
-    # ---- footer / date check
-    fy = 980
-    sh.text(MX + 4, fy, "DATE CHECK: EVERY STORY HAPPENED OR WAS FIRST REPORTED ON SUN 29 NOV 2026.", 1, INK)
-    sh.text(MX + 4, fy + 10, "* DECIDED SAT 28 NOV AND FIRST CARRIED IN OVERNIGHT WIRES DATED 29 NOV UTC.", 1, INK)
-    sh.text(MX + 4, fy + 20, "SOURCES: REUTERS, AP, BBC, F1.COM, ATP, FIDE, DP WORLD TOUR, WORLD RUGBY, USGS, NWS.", 1, INK)
+    # ---- footer / date check (first line at scale 2 so 29 NOV stays legible)
+    fy = 978
+    sh.text(MX + 4, fy, "DATE CHECK: EVERY STORY HAPPENED OR WAS FIRST REPORTED ON SUN 29 NOV 2026.", 2, INK)
+    sh.text(MX + 4, fy + 18, "* DECIDED SAT 28 NOV AND FIRST CARRIED IN OVERNIGHT WIRES DATED 29 NOV UTC.", 1, INK)
+    sh.text(MX + 4, fy + 30, "SOURCES: REUTERS, AP, BBC, F1.COM, ATP, FIDE, DP WORLD TOUR, WORLD RUGBY, USGS, NWS.", 1, INK)
     return sh
 
 
@@ -625,8 +625,8 @@ def main():
         f.write(data)
     w, h, size = verify_png(path)
     sha = hashlib.sha256(data).hexdigest()
-    # spot checks: masthead navy, paper margin, hero white
-    assert sh.get(512, 40) == NAVY, "masthead pixel wrong: %r" % (sh.get(512, 40),)
+    # spot checks: masthead navy (left of corner text), paper margin, hero white
+    assert sh.get(20, 40) == NAVY, "masthead pixel wrong: %r" % (sh.get(20, 40),)
     assert sh.get(8, 1016) == PAPER, "margin pixel wrong"
     assert sh.get(500, 200) == WHITE, "hero pixel wrong"
     print("wrote %s %dx%d %d bytes sha256 %s" % (path, w, h, size, sha))
