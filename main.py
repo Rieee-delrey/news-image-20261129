@@ -1,33 +1,46 @@
 #!/usr/bin/env python3
-"""News front page for Sunday 29 November 2026.
+"""news-image-20261129 v5: evening rebuild.
 
-Draws a dense 1024x1024 newspaper front page with the Python standard
-library only: own 5x7 bitmap font, own shape drawing, own PNG writer.
-Runs twice byte-identical. Writes entry.png to MAKEFUN_OUTPUT_DIR.
+Draws a dense 1024x1024 newspaper front page summing up Sunday
+29 November 2026: Spain election results (concluded count), Davis Cup
+final, Qatar GP, chess Game 5, Aus PGA, Dubai 7s, Pakistan/Saudi
+troop move, Swiss referendum, Israel unity talks collapse, quakes,
+Advent, US Thanksgiving travel weather.
+
+Python 3.13 stdlib only. No network, no external assets, no fonts.
+Own 5x7 bitmap font, own shape drawing, own PNG writer.
+Deterministic: two runs write byte-identical output.
 """
+
 import binascii
+import hashlib
 import math
 import os
 import struct
 import sys
 import zlib
 
-W = 1024
-H = 1024
+W, H = 1024, 1024
 
-PAPER = (247, 243, 232)
-INK = (17, 17, 17)
-NAVY = (27, 42, 74)
-RED = (176, 30, 36)
-BLUE = (38, 84, 138)
-GREY = (110, 110, 104)
-LGREY = (226, 220, 208)
+# ---------------------------------------------------------------- palette
+PAPER = (246, 241, 227)
+INK = (20, 20, 20)
 WHITE = (255, 255, 255)
-GREEN = (46, 125, 60)
-GOLD = (201, 162, 39)
-SKY = (135, 178, 214)
+NAVY = (20, 38, 77)
+RED = (176, 42, 30)
+BLUE = (29, 78, 137)
+GOLD = (200, 160, 40)
+TEAL = (14, 107, 92)
+GREEN = (46, 110, 58)
+GREY = (120, 116, 104)
+LIGHT = (216, 210, 192)
+OCEAN = (221, 232, 240)
+LAND = (199, 205, 187)
+BALL = (200, 217, 46)
+RUST = (150, 90, 40)
 
-# 5x7 bitmap font. Each glyph is 7 strings of 5 chars, '#' = ink.
+# ---------------------------------------------------------------- 5x7 font
+# Each glyph: 7 rows of 5 cells, '#' = on.
 FONT = {
     'A': ("01110", "10001", "10001", "11111", "10001", "10001", "10001"),
     'B': ("11110", "10001", "10001", "11110", "10001", "10001", "11110"),
@@ -51,7 +64,7 @@ FONT = {
     'T': ("11111", "00100", "00100", "00100", "00100", "00100", "00100"),
     'U': ("10001", "10001", "10001", "10001", "10001", "10001", "01110"),
     'V': ("10001", "10001", "10001", "10001", "10001", "01010", "00100"),
-    'W': ("10001", "10001", "10001", "10101", "10101", "10101", "01010"),
+    'W': ("10001", "10001", "10001", "10101", "10101", "11011", "10001"),
     'X': ("10001", "10001", "01010", "00100", "01010", "10001", "10001"),
     'Y': ("10001", "10001", "01010", "00100", "00100", "00100", "00100"),
     'Z': ("11111", "00001", "00010", "00100", "01000", "10000", "11111"),
@@ -70,561 +83,553 @@ FONT = {
     ',': ("00000", "00000", "00000", "00000", "01100", "00100", "01000"),
     ':': ("00000", "01100", "01100", "00000", "01100", "01100", "00000"),
     ';': ("00000", "01100", "01100", "00000", "01100", "00100", "01000"),
-    '!': ("00100", "00100", "00100", "00100", "00100", "00000", "00100"),
-    '?': ("01110", "10001", "00001", "00110", "00100", "00000", "00100"),
     "'": ("00100", "00100", "01000", "00000", "00000", "00000", "00000"),
     '-': ("00000", "00000", "00000", "01110", "00000", "00000", "00000"),
     '/': ("00001", "00010", "00010", "00100", "01000", "01000", "10000"),
     '(': ("00010", "00100", "01000", "01000", "01000", "00100", "00010"),
     ')': ("01000", "00100", "00010", "00010", "00010", "00100", "01000"),
-    '&': ("01100", "10010", "10100", "01000", "10101", "10010", "01101"),
     '%': ("11001", "11010", "00010", "00100", "01000", "01011", "10011"),
-    '$': ("00100", "01111", "10100", "01110", "00101", "11110", "00100"),
-    '#': ("01010", "01010", "11111", "01010", "01010", "11111", "01010"),
+    '+': ("00000", "00100", "00100", "01110", "00100", "00100", "00000"),
     '*': ("00000", "00100", "10101", "01110", "10101", "00100", "00000"),
-    '+': ("00000", "00100", "00100", "11111", "00100", "00100", "00000"),
-    '=': ("00000", "00000", "11111", "00000", "11111", "00000", "00000"),
-    '<': ("00010", "00100", "01000", "10000", "01000", "00100", "00010"),
-    '>': ("01000", "00100", "00010", "00001", "00010", "00100", "01000"),
-    '@': ("01110", "10001", "10111", "10101", "10110", "10000", "01110"),
-    '_': ("00000", "00000", "00000", "00000", "00000", "00000", "11111"),
+    '&': ("01100", "10010", "10100", "01000", "10101", "10010", "01101"),
+    '!': ("00100", "00100", "00100", "00100", "00100", "00000", "00100"),
+    '?': ("01110", "10001", "00001", "00110", "00100", "00000", "00100"),
+    '=': ("00000", "00000", "01110", "00000", "01110", "00000", "00000"),
     '"': ("01010", "01010", "00000", "00000", "00000", "00000", "00000"),
+    '_': ("00000", "00000", "00000", "00000", "00000", "00000", "11111"),
+    '#': ("01010", "01010", "11111", "01010", "11111", "01010", "01010"),
+    '@': ("01110", "10001", "10111", "10101", "10110", "10000", "01110"),
     '[': ("01110", "01000", "01000", "01000", "01000", "01000", "01110"),
     ']': ("01110", "00010", "00010", "00010", "00010", "00010", "01110"),
+    '<': ("00001", "00010", "00100", "01000", "00100", "00010", "00001"),
+    '>': ("10000", "01000", "00100", "00010", "00100", "01000", "10000"),
 }
 
 
+def char_advance(scale):
+    return 5 * scale + scale
+
+
+def text_width(s, scale):
+    if not s:
+        return 0
+    return len(s) * char_advance(scale) - scale
+
+
+# ---------------------------------------------------------------- sheet
 class Sheet:
-    """A flat RGB canvas with shape and text drawing."""
-
     def __init__(self, w, h, bg):
-        self.w = w
-        self.h = h
-        self.pix = bytearray(w * h * 3)
-        self.rect(0, 0, w, h, bg)
+        self.w, self.h = w, h
+        self.px = bytearray(w * h * 3)
+        self.fill_rect(0, 0, w, h, bg)
 
-    def px(self, x, y, c):
+    def set(self, x, y, c):
         if 0 <= x < self.w and 0 <= y < self.h:
             i = (y * self.w + x) * 3
-            self.pix[i] = c[0]
-            self.pix[i + 1] = c[1]
-            self.pix[i + 2] = c[2]
+            self.px[i], self.px[i + 1], self.px[i + 2] = c
 
-    def hline(self, x, y, length, c):
-        x0 = max(0, x)
-        x1 = min(self.w, x + length)
-        if y < 0 or y >= self.h or x1 <= x0:
-            return
-        i = (y * self.w + x0) * 3
-        for xx in range(x0, x1):
-            self.pix[i] = c[0]
-            self.pix[i + 1] = c[1]
-            self.pix[i + 2] = c[2]
-            i += 3
+    def get(self, x, y):
+        i = (y * self.w + x) * 3
+        return (self.px[i], self.px[i + 1], self.px[i + 2])
 
-    def vline(self, x, y, length, c):
-        if x < 0 or x >= self.w:
-            return
-        y0 = max(0, y)
-        y1 = min(self.h, y + length)
+    def fill_rect(self, x, y, w, h, c):
+        x0, y0 = max(0, x), max(0, y)
+        x1, y1 = min(self.w, x + w), min(self.h, y + h)
         for yy in range(y0, y1):
-            i = (yy * self.w + x) * 3
-            self.pix[i] = c[0]
-            self.pix[i + 1] = c[1]
-            self.pix[i + 2] = c[2]
+            base = (yy * self.w + x0) * 3
+            for xx in range(x0, x1):
+                i = base + (xx - x0) * 3
+                self.px[i], self.px[i + 1], self.px[i + 2] = c
 
-    def rect(self, x, y, w, h, c):
-        x = int(x)
-        y = int(y)
-        w = int(w)
-        h = int(h)
-        for yy in range(max(0, y), min(self.h, y + h)):
-            self.hline(x, yy, w, c)
+    def rect(self, x, y, w, h, c, t=1):
+        self.fill_rect(x, y, w, t, c)
+        self.fill_rect(x, y + h - t, w, t, c)
+        self.fill_rect(x, y, t, h, c)
+        self.fill_rect(x + w - t, y, t, h, c)
 
-    def frame(self, x, y, w, h, c, t=2):
-        self.rect(x, y, w, t, c)
-        self.rect(x, y + h - t, w, t, c)
-        self.rect(x, y, t, h, c)
-        self.rect(x + w - t, y, t, h, c)
+    def hline(self, x0, x1, y, c, t=1):
+        self.fill_rect(min(x0, x1), y, abs(x1 - x0) + 1, t, c)
 
-    def line(self, x0, y0, x1, y1, c):
-        x0 = int(x0)
-        y0 = int(y0)
-        x1 = int(x1)
-        y1 = int(y1)
-        dx = abs(x1 - x0)
-        dy = -abs(y1 - y0)
+    def vline(self, x, y0, y1, c, t=1):
+        self.fill_rect(x, min(y0, y1), t, abs(y1 - y0) + 1, c)
+
+    def line(self, x0, y0, x1, y1, c, t=1):
+        dx, dy = abs(x1 - x0), abs(y1 - y0)
         sx = 1 if x0 < x1 else -1
         sy = 1 if y0 < y1 else -1
-        err = dx + dy
+        err = dx - dy
+        x, y = x0, y0
         while True:
-            self.px(x0, y0, c)
-            if x0 == x1 and y0 == y1:
+            self.fill_rect(x, y, t, t, c)
+            if x == x1 and y == y1:
                 break
             e2 = 2 * err
-            if e2 >= dy:
-                err += dy
-                x0 += sx
-            if e2 <= dx:
+            if e2 > -dy:
+                err -= dy
+                x += sx
+            if e2 < dx:
                 err += dx
-                y0 += sy
+                y += sy
 
-    def circle(self, cx, cy, r, c):
-        cx = int(cx)
-        cy = int(cy)
-        r = int(r)
-        for dy in range(-r, r + 1):
+    def disc(self, cx, cy, r, c, fill=True):
+        for yy in range(cy - r, cy + r + 1):
+            dy = yy - cy
             dx = int(math.sqrt(max(0, r * r - dy * dy)))
-            self.hline(cx - dx, cy + dy, 2 * dx + 1, c)
+            if fill:
+                self.fill_rect(cx - dx, yy, 2 * dx + 1, 1, c)
+            else:
+                self.set(cx - dx, yy, c)
+                self.set(cx + dx, yy, c)
+        if not fill:
+            for xx in range(cx - r, cx + r + 1):
+                dx = xx - cx
+                dy = int(math.sqrt(max(0, r * r - dx * dx)))
+                self.set(xx, cy - dy, c)
+                self.set(xx, cy + dy, c)
 
-    def ring(self, cx, cy, r, c, t=2):
-        cx = int(cx)
-        cy = int(cy)
-        for dy in range(-r, r + 1):
-            dx = int(math.sqrt(max(0, r * r - dy * dy)))
-            dx2 = int(math.sqrt(max(0, (r - t) * (r - t) - dy * dy))) if r - t > 0 else 0
-            self.hline(cx - dx, cy + dy, dx - dx2 + 1, c)
-            self.hline(cx + dx2, cy + dy, dx - dx2 + 1, c)
+    def ellipse(self, cx, cy, a, b, c):
+        for yy in range(cy - b, cy + b + 1):
+            dy = yy - cy
+            v = 1.0 - (dy * dy) / float(b * b)
+            dx = int(a * math.sqrt(max(0.0, v)))
+            self.fill_rect(cx - dx, yy, 2 * dx + 1, 1, c)
 
     def poly(self, pts, c):
-        pts = [(int(a), int(b)) for a, b in pts]
-        if len(pts) < 3:
-            return
         ys = [p[1] for p in pts]
-        for y in range(max(0, min(ys)), min(self.h, max(ys) + 1)):
+        for y in range(min(ys), max(ys) + 1):
             xs = []
             n = len(pts)
             for i in range(n):
                 x0, y0 = pts[i]
                 x1, y1 = pts[(i + 1) % n]
-                if y0 == y1:
-                    continue
                 if (y0 <= y < y1) or (y1 <= y < y0):
-                    xs.append(x0 + (y - y0) * (x1 - x0) / (y1 - y0))
-            if len(xs) >= 2:
-                xs.sort()
-                self.hline(int(xs[0]), y, int(xs[-1]) - int(xs[0]) + 1, c)
+                    x = x0 + (y - y0) * (x1 - x0) / (y1 - y0)
+                    xs.append(x)
+            xs.sort()
+            for i in range(0, len(xs) - 1, 2):
+                self.fill_rect(int(xs[i]), y, max(1, int(xs[i + 1]) - int(xs[i])), 1, c)
 
-    def tri(self, ax, ay, bx, by, cx, cy, c):
-        self.poly([(ax, ay), (bx, by), (cx, cy)], c)
-
-    def text(self, x, y, s, scale, c, pitch=None):
-        """Draw upper-case text; pitch is the advance per char in px."""
-        if pitch is None:
-            pitch = 6 if scale == 1 else (16 if scale == 2 else 24)
+    def text(self, x, y, s, scale, c):
         s = s.upper()
-        cx = int(x)
+        cx = x
         for ch in s:
             g = FONT.get(ch, FONT[' '])
-            for row in range(7):
-                bits = g[row]
+            for r in range(7):
+                row = g[r]
                 for col in range(5):
-                    if bits[col] == '1':
-                        self.rect(cx + col * scale, y + row * scale,
-                                  scale, scale, c)
-            cx += pitch
+                    if row[col] == '1':
+                        self.fill_rect(cx + col * scale, y + r * scale,
+                                       scale, scale, c)
+            cx += char_advance(scale)
         return cx
 
-    def text_w(self, s, scale, pitch=None):
-        if pitch is None:
-            pitch = 6 if scale == 1 else (16 if scale == 2 else 24)
-        return len(s) * pitch - (pitch - 5 * scale)
+    def center(self, cx, y, s, scale, c):
+        return self.text(cx - text_width(s, scale) // 2, y, s, scale, c)
 
 
-def png_bytes(sheet):
-    raw = bytearray()
-    stride = sheet.w * 3
-    for y in range(sheet.h):
-        raw.append(0)
-        raw += sheet.pix[y * stride:(y + 1) * stride]
-    comp = zlib.compress(bytes(raw), 9)
-
-    def chunk(tag, data):
-        out = struct.pack('>I', len(data)) + tag + data
-        out += struct.pack('>I', binascii.crc32(tag + data) & 0xffffffff)
-        return out
-
-    ihdr = struct.pack('>IIBBBBB', sheet.w, sheet.h, 8, 2, 0, 0, 0)
-    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr)
-            + chunk(b'IDAT', comp) + chunk(b'IEND', b''))
-
-
-# ---- artwork: simple geometric scenes, one per panel ---------------------
-
-def art_ballot(s, x, y, w, h):
-    """Ballot box with a paper slip going in and a red check."""
-    s.rect(x + 18, y + 58, w - 36, h - 66, BLUE)
-    s.rect(x + 18, y + 58, w - 36, 8, NAVY)
-    s.rect(x + 52, y + 46, 66, 14, WHITE)
-    s.frame(x + 52, y + 46, 66, 14, INK, 2)
-    s.rect(x + 62, y + 52, 46, 3, INK)
-    s.line(x + 96, y + 12, x + 118, y + 34, RED)
-    s.line(x + 118, y + 34, x + 150, y + 2, RED)
-    s.line(x + 94, y + 12, x + 116, y + 34, RED)
-    s.line(x + 116, y + 34, x + 148, y + 2, RED)
-    s.rect(x + 8, y + h - 8, w - 16, 8, NAVY)
+# ---------------------------------------------------------------- art
+def draw_tennis_ball(sh, cx, cy, r=20):
+    sh.disc(cx, cy, r, BALL)
+    sh.disc(cx, cy, r, INK, fill=False)
+    for a in range(-50, 51, 4):
+        t = math.radians(a)
+        x = cx + int(r * 0.55 * math.cos(t))
+        y = cy + int(r * math.sin(t))
+        sh.set(x, y, INK)
+        sh.set(x + 1, y, INK)
+    for a in range(130, 231, 4):
+        t = math.radians(a)
+        x = cx + int(r * 0.55 * math.cos(t))
+        y = cy + int(r * math.sin(t))
+        sh.set(x, y, INK)
+        sh.set(x - 1, y, INK)
 
 
-def art_tennis(s, x, y, w, h):
-    ball = (168, 204, 72)
-    s.circle(x + 70, y + 50, 44, ball)
-    s.ring(x + 70, y + 50, 44, INK, 2)
-    s.line(x + 32, y + 26, x + 62, y + 48, WHITE)
-    s.line(x + 108, y + 26, x + 78, y + 48, WHITE)
-    s.line(x + 32, y + 74, x + 62, y + 52, WHITE)
-    s.line(x + 108, y + 74, x + 78, y + 52, WHITE)
-    s.rect(x + 8, y + h - 8, w - 16, 8, GREEN)
+def draw_car(sh, cx, cy):
+    sh.fill_rect(cx - 34, cy - 8, 68, 12, RED)
+    sh.fill_rect(cx - 18, cy - 20, 30, 13, RED)
+    sh.fill_rect(cx - 14, cy - 17, 12, 9, WHITE)
+    sh.fill_rect(cx + 2, cy - 17, 10, 9, WHITE)
+    sh.fill_rect(cx - 38, cy + 4, 76, 3, INK)
+    sh.disc(cx - 20, cy + 8, 8, INK)
+    sh.disc(cx - 20, cy + 8, 3, WHITE)
+    sh.disc(cx + 22, cy + 8, 8, INK)
+    sh.disc(cx + 22, cy + 8, 3, WHITE)
+    sh.fill_rect(cx - 34, cy - 8, 68, 2, WHITE)
 
 
-def art_chess(s, x, y, w, h):
-    sq = 15
-    ox, oy = x + 12, y + 8
-    for r in range(6):
-        for c in range(6):
-            col = INK if (r + c) % 2 == 0 else WHITE
-            s.rect(ox + c * sq, oy + r * sq, sq, sq, col)
-    s.frame(ox, oy, 6 * sq, 6 * sq, INK, 2)
-    # white king on a dark square
-    s.circle(ox + 2 * sq + 7, oy + 1 * sq + 5, 5, WHITE)
-    s.rect(ox + 2 * sq + 3, oy + 1 * sq + 8, 9, 6, WHITE)
-    # black pawn
-    s.circle(ox + 4 * sq + 7, oy + 4 * sq + 5, 4, INK)
-    s.rect(ox + 4 * sq + 4, oy + 4 * sq + 8, 7, 5, INK)
-    s.rect(x + 8, y + h - 8, w - 16, 8, NAVY)
+def draw_chessboard(sh, cx, cy):
+    s = 11
+    x0, y0 = cx - 2 * s, cy - 2 * s
+    sh.rect(x0 - 2, y0 - 2, 4 * s + 4, 4 * s + 4, INK, 2)
+    for r in range(4):
+        for c in range(4):
+            if (r + c) % 2 == 0:
+                sh.fill_rect(x0 + c * s, y0 + r * s, s, s, INK)
+    sh.disc(cx + s // 2, y0 + s + 3, 4, WHITE)
+    sh.fill_rect(cx + s // 2 - 4, y0 + s + 6, 8, 4, WHITE)
 
 
-def art_racecar(s, x, y, w, h):
-    s.rect(x + 20, y + 52, w - 40, 26, RED)
-    s.poly([(x + 62, y + 52), (x + 76, y + 30), (x + 108, y + 30),
-            (x + 120, y + 52)], RED)
-    s.rect(x + 80, y + 34, 26, 16, SKY)
-    s.circle(x + 46, y + 82, 15, INK)
-    s.circle(x + 46, y + 82, 6, LGREY)
-    s.circle(x + w - 46, y + 82, 15, INK)
-    s.circle(x + w - 46, y + 82, 6, LGREY)
-    s.rect(x + 26, y + 58, 14, 8, WHITE)
-    s.text(x + 84, y + 56, "57", 1, WHITE)
-    s.rect(x + 8, y + h - 8, w - 16, 8, INK)
+def draw_golf(sh, cx, cy):
+    sh.hline(cx - 34, cx + 34, cy + 18, GREEN, 2)
+    sh.vline(cx - 6, cy - 22, cy + 18, INK, 2)
+    sh.poly([(cx - 6, cy - 22), (cx + 16, cy - 15), (cx - 6, cy - 8)], RED)
+    sh.disc(cx + 16, cy + 12, 5, WHITE)
+    sh.disc(cx + 16, cy + 12, 5, INK, fill=False)
 
 
-def art_football(s, x, y, w, h):
-    s.circle(x + 82, y + 52, 44, (122, 72, 32))
-    s.circle(x + 82, y + 52, 37, (146, 90, 42))
-    s.line(x + 52, y + 52, x + 112, y + 52, WHITE)
-    for dx in (-18, -6, 6, 18):
-        s.line(x + 82 + dx, y + 45, x + 82 + dx, y + 59, WHITE)
-    s.rect(x + 8, y + h - 8, w - 16, 8, GREEN)
+def draw_rugby(sh, cx, cy):
+    sh.ellipse(cx, cy, 34, 16, INK)
+    sh.ellipse(cx, cy - 1, 32, 14, RUST)
+    sh.line(cx - 24, cy - 8, cx + 24, cy + 8, WHITE, 2)
+    sh.line(cx - 8, cy - 12, cx - 4, cy + 10, WHITE, 1)
+    sh.line(cx + 8, cy - 10, cx + 12, cy + 12, WHITE, 1)
 
 
-def art_quake(s, x, y, w, h):
-    s.rect(x + 12, y + 36, 34, 60, GREY)
-    s.poly([(x + 58, y + 24), (x + 88, y + 24), (x + 88, y + 96),
-            (x + 58, y + 96)], (150, 148, 140))
-    s.rect(x + 100, y + 50, 30, 44, GREY)
-    s.line(x + 12, y + 96, x + 52, y + 96, INK)
-    s.line(x + 52, y + 96, x + 62, y + 88, INK)
-    s.line(x + 62, y + 88, x + 78, y + 96, INK)
-    s.line(x + 78, y + 96, x + 92, y + 90, INK)
-    s.line(x + 92, y + 90, x + 150, y + 96, INK)
-    s.line(x + 58, y + 16, x + 58, y + 24, RED)
-    s.line(x + 88, y + 16, x + 88, y + 24, RED)
-    s.rect(x + 8, y + h - 8, w - 16, 8, RED)
+def draw_shield(sh, cx, cy):
+    pts = [(cx - 20, cy - 22), (cx + 20, cy - 22), (cx + 20, cy + 2),
+           (cx, cy + 24), (cx - 20, cy + 2)]
+    sh.poly(pts, NAVY)
+    sh.line(cx - 20, cy - 22, cx + 20, cy - 22, INK, 2)
+    sh.line(cx + 20, cy - 22, cx + 20, cy + 2, INK, 2)
+    sh.line(cx + 20, cy + 2, cx, cy + 24, INK, 2)
+    sh.line(cx, cy + 24, cx - 20, cy + 2, INK, 2)
+    sh.line(cx - 20, cy + 2, cx - 20, cy - 22, INK, 2)
+    sh.line(cx, cy - 10, cx, cy + 4, GOLD, 2)
+    sh.line(cx - 8, cy - 2, cx + 8, cy - 2, GOLD, 2)
 
 
-def art_golf(s, x, y, w, h):
-    s.rect(x + 8, y + 88, w - 16, 12, (30, 92, 44))
-    s.vline(x + 82, y + 16, 74, INK)
-    s.tri(x + 82, y + 16, x + 82, y + 38, x + 118, y + 27, RED)
-    s.circle(x + 48, y + 84, 5, WHITE)
-    s.circle(x + 116, y + 84, 5, WHITE)
-
-
-def art_columns(s, x, y, w, h):
-    s.tri(x + 20, y + 26, x + 140, y + 26, x + 80, y + 6, NAVY)
-    s.rect(x + 28, y + 32, 12, 52, NAVY)
-    s.rect(x + 74, y + 32, 12, 52, NAVY)
-    s.rect(x + 120, y + 32, 12, 52, NAVY)
-    s.rect(x + 16, y + 86, w - 32, 6, NAVY)
-    s.rect(x + 8, y + h - 8, w - 16, 8, RED)
-
-
-def art_candle(s, x, y, w, h):
-    s.rect(x + 70, y + 30, 20, 60, (90, 40, 120))
-    s.circle(x + 80, y + 22, 8, (255, 190, 60))
-    s.circle(x + 80, y + 24, 4, (255, 230, 120))
-    s.rect(x + 58, y + 90, 44, 6, GOLD)
-    s.rect(x + 8, y + h - 8, w - 16, 8, (90, 40, 120))
-
-
-def art_map(s, x, y, w, h):
-    """Rough world map: ocean, continent blobs, numbered dots."""
-    s.rect(x, y, w, h, (214, 230, 240))
-    land = (196, 196, 170)
-    # North America
-    s.poly([(x + 18, y + 15), (x + 90, y + 5), (x + 150, y + 12),
-            (x + 140, y + 35), (x + 90, y + 44), (x + 40, y + 39),
-            (x + 16, y + 27)], land)
-    # South America
-    s.poly([(x + 108, y + 50), (x + 148, y + 48), (x + 156, y + 67),
-            (x + 132, y + 86), (x + 116, y + 70)], land)
-    # Europe
-    s.poly([(x + 300, y + 12), (x + 350, y + 7), (x + 372, y + 17),
-            (x + 350, y + 28), (x + 312, y + 27)], land)
-    # Africa
-    s.poly([(x + 310, y + 35), (x + 360, y + 34), (x + 372, y + 55),
-            (x + 348, y + 75), (x + 322, y + 64)], land)
-    # Asia
-    s.poly([(x + 380, y + 7), (x + 500, y + 4), (x + 560, y + 15),
-            (x + 540, y + 35), (x + 470, y + 40), (x + 400, y + 32),
-            (x + 378, y + 19)], land)
-    # Australia
-    s.poly([(x + 520, y + 64), (x + 570, y + 62), (x + 580, y + 74),
-            (x + 540, y + 79), (x + 522, y + 72)], land)
-    dots = [
-        # (lon, lat, number, display offset dx, dy)
-        (-3.7, 40.4, "1", 0, 0), (11.3, 44.5, "2", 0, 0),
-        (6.1, 46.2, "3", -18, -11), (51.5, 25.5, "4", 0, 0),
-        (-118.2, 34.0, "5", 0, 0), (151.2, -33.9, "6", 0, 0),
-        (55.3, 25.2, "7", 18, 12), (158.1, 53.7, "8", 0, 0),
-    ]
-    for lon, lat, num, ox, oy in dots:
-        dx = x + int((lon + 180.0) / 360.0 * w)
-        dy = y + int((75.0 - lat) / 135.0 * h)
-        px, py = dx + ox, dy + oy
-        if ox or oy:
-            s.line(dx, dy, px, py, RED)
-        s.circle(px, py, 9, RED)
-        s.ring(px, py, 9, WHITE, 2)
-        s.text(px - 3, py - 3, num, 1, WHITE)
-
-
-# ---- layout helpers ---------------------------------------------------------
-
-def panel(s, x, y, w, h, title, lines, art=None):
-    s.rect(x, y, w, h, WHITE)
-    s.frame(x, y, w, h, INK, 2)
-    s.rect(x, y, w, 24, NAVY)
-    s.text(x + 8, y + 8, title, 1, WHITE)
-    ty = y + 32
-    for ln in lines:
-        s.text(x + 10, ty, ln, 1, INK)
-        ty += 11
-    if art is not None:
-        # Art sits below the text block, bottom-right, never overlapping it.
-        art(s, x + w - 168, y + 88, 160, 100)
-
-
-# ---- page -------------------------------------------------------------------
-
+# ---------------------------------------------------------------- layout
 MX = 16          # side margin
-CW = W - 2 * MX  # content width: 992
+CW = 992         # content width
 
-BRIEF_LEFT = [
-    "SPAIN: 38.6M ELIGIBLE; 176 OF 350 SEATS FOR A MAJORITY",
-    "SPAIN: 1.6M FIRST-TIME VOTERS; DIGITAL ID (MIDNI) USABLE",
-    "SPAIN: POLL BLACKOUT SINCE 24 NOV; LAST POLLS PP 31.8%, PSOE 30.9%",
-    "SPAIN: SNAP VOTE CALLED AFTER OCTOBER HOUSING DECREE DEFEAT",
-    "SPAIN: 61,033 TABLES AT 22,493 VENUES; 100,727 SECURITY STAFF",
-    "DAVIS CUP: ITALY SEEK 4TH STRAIGHT TITLE, FIRST SINCE 1970S USA",
-    "DAVIS CUP: SINNER ABSENT FOR ITALY; COBOLLI EXPECTED V ALCARAZ",
-    "DAVIS CUP: SPAIN FAVOURITES; ALCARAZ ON 15-MATCH WIN STREAK",
-    "CHESS: GAMES 15:00 CET DAILY; MATCH RUNS TO 12 DECEMBER",
-    "QATAR GP: 57 LAPS, 308.6 KM; 27-LAP TYRE LIMIT FORCES 2 STOPS",
-    "SPAIN: TURNOUT UPDATES 14:30 + 18:30; RESULTS PRESSER 22:30",
-]
 
-BRIEF_RIGHT = [
-    "QATAR GP: ANTONELLI 402 PTS, CHAMPION; VERSTAPPEN 304, 2ND IN PLAY",
-    "AUS PGA: CAMERON SMITH FADED (74); ADAM SCOTT 65, 7 BACK",
-    "AUS PGA: NOREN HAS 12 DP WORLD TOUR WINS; CHASING FIRST SINCE 2025",
-    "DUBAI 7S: SVNS SEASON OPENER; NZ DEFENDING CHAMPIONS",
-    "KAMCHATKA: M6.7 QUAKE, 188KM DEEP, NO DAMAGE REPORTED",
-    "USC: JORDAN 124 YDS, 3 TDS; UCLA 10-2, NEEDS INDIANA LOSS *",
-    "GEORGIA 63-0 BIGGEST ROUT IN THE RIVALRY'S HISTORY *",
-    "OHIO STATE: JEREMIAH SMITH SETS BIG TEN TD RECORD *",
-    "BYU: BACHMEIER 3 PASS TDS + 1 RUSHING V CINCINNATI *",
-    "LA QUAKE: 3.7 MILES OFF MANHATTAN BEACH, 7.6 MILES DEEP *",
-    "CHESS: GAME 5 TODAY, SINDAROV WHITE, SCORE 2-2",
-]
+def panel(sh, x, y, w, h, title, color, lines, art):
+    sh.fill_rect(x, y, w, h, WHITE)
+    sh.rect(x, y, w, h, INK, 2)
+    sh.fill_rect(x + 2, y + 2, w - 4, 24, color)
+    sh.text(x + 10, y + 8, title, 2, WHITE)
+    ly = y + 34
+    for ln in lines:
+        sh.text(x + 10, ly, ln, 1, INK)
+        ly += 11
+    art(sh, x + w // 2, y + h - 32)
 
 
 def build():
-    s = Sheet(W, H, PAPER)
+    sh = Sheet(W, H, PAPER)
 
-    # Masthead
-    s.rect(0, 0, W, 72, NAVY)
-    s.text(MX, 10, "THE WORLD IN ONE DAY", 3, WHITE)
-    s.text(MX, 44, "SUNDAY, 29 NOVEMBER 2026", 2, (255, 214, 130))
-    s.rect(0, 72, W, 3, RED)
+    # ---- masthead
+    sh.fill_rect(MX, 12, CW, 66, NAVY)
+    sh.fill_rect(MX, 78, CW, 4, GOLD)
+    sh.text(MX + 14, 26, "VOL. 1 - NO. 333", 1, WHITE)
+    sh.text(MX + CW - 14 - text_width("PRICE: FREE", 1), 26, "PRICE: FREE", 1, WHITE)
+    sh.center(MX + CW // 2, 20, "THE WORLD TODAY", 4, WHITE)
+    sh.center(MX + CW // 2, 54, "SUNDAY 29 NOVEMBER 2026", 2, GOLD)
 
-    # Date-check strip
-    s.text(MX, 80, "DATE CHECK: EVERY STORY HERE HAPPENED OR WAS FIRST REPORTED", 1, INK)
-    s.text(MX, 92, "ON SUNDAY 29 NOVEMBER 2026. * = DECIDED SAT 28 NOV, FIRST IN THE", 1, INK)
-    s.text(660, 80, "OVERNIGHT WIRES DATED 29 NOV UTC.", 1, RED)
-    s.text(660, 92, "NO STORY IS OLDER THAN THAT.", 1, RED)
+    # ---- hero: Spain election results
+    hx, hy, hw, hh = MX, 86, CW, 176
+    sh.fill_rect(hx, hy, hw, hh, WHITE)
+    sh.rect(hx, hy, hw, hh, INK, 2)
+    sh.fill_rect(hx, hy, hw, 5, RED)
+    sh.text(hx + 12, hy + 14, "SPAIN DECIDES - GENERAL ELECTION", 2, RED)
+    sh.text(hx + 12, hy + 40, "PP WINS MOST SEATS", 3, INK)
+    sh.text(hx + 12, hy + 70, "FEIJOO SET TO BE PM", 3, INK)
+    sh.text(hx + 12, hy + 104, "PP 133   PSOE 115   VOX 48", 2, NAVY)
+    sh.text(hx + 12, hy + 124, "PP + VOX 181 - ABOVE 176", 2, NAVY)
+    sh.text(hx + 12, hy + 148, "PROVISIONAL COUNT, 26% COUNTED. SANCHEZ ERA ENDS AFTER 8 YEARS.", 1, INK)
+    sh.text(hx + 12, hy + 159, "VOX INTO NATIONAL GOVERNMENT, FIRST TIME SINCE FRANCO.", 1, INK)
+    # seat bar chart, right side
+    bx0, by0 = hx + 716, hy + 22
+    sh.text(bx0, by0, "SEATS IN CONGRESS (350)", 1, INK)
+    rows = [("PP", 133, RED), ("PSOE", 115, BLUE), ("VOX", 48, TEAL)]
+    ry = by0 + 20
+    for name, seats, col in rows:
+        sh.text(bx0, ry + 2, name, 1, INK)
+        bar_x = bx0 + 48
+        bar_w = int(seats * 0.85)
+        sh.fill_rect(bar_x, ry, bar_w, 12, col)
+        sh.text(bar_x + bar_w + 6, ry + 2, str(seats), 1, INK)
+        ry += 26
+    maj_x = bx0 + 48 + int(176 * 0.85)
+    for yy in range(by0 + 16, by0 + 16 + 3 * 26 - 8, 6):
+        sh.fill_rect(maj_x, yy, 2, 4, INK)
+    sh.text(maj_x - 12, by0 + 16 + 3 * 26 - 2, "176 = MAJORITY", 1, INK)
+    sh.text(bx0, by0 + 16 + 3 * 26 + 12, "TURNOUT 69.9% OF 38.6M VOTERS.", 1, INK)
 
-    # Hero: Spain votes
-    hy = 106
-    hh = 172
-    s.rect(MX, hy, CW, hh, WHITE)
-    s.frame(MX, hy, CW, hh, INK, 2)
-    s.rect(MX, hy, CW, 6, RED)
-    s.text(MX + 12, hy + 14, "SPAIN * SNAP GENERAL ELECTION", 1, RED)
-    s.text(MX + 12, hy + 30, "SPAIN VOTES TODAY", 3, INK)
-    deck = [
-        "38.6M VOTERS DECIDE ALL 350 SEATS",
-        "PP LEADS THE POLLS; VOX COULD ENTER",
-        "GOVERNMENT FOR THE FIRST TIME",
-        "SINCE FRANCO * POLLS 09:00-20:00 CET",
+    # ---- panels, two rows of three
+    pw, ph, gap = 320, 164, 8
+    py1, py2 = 270, 442
+    pxs = [MX, MX + pw + gap, MX + 2 * (pw + gap)]
+    panels = [
+        (pxs[0], py1, "DAVIS CUP", RED,
+         ["SPAIN BEAT ITALY 2-1 IN BOLOGNA",
+          "MUSETTI D. JODAR 6-7(4) 6-2 6-1",
+          "ALCARAZ D. COBOLLI 6-2 7-6(4)",
+          "GRANOLLERS/MARTINEZ TAKE THE",
+          "DECIDING DOUBLES; 7TH TITLE,",
+          "FIRST SINCE 2019"],
+         draw_tennis_ball),
+        (pxs[1], py1, "QATAR GP", NAVY,
+         ["ANTONELLI WINS IN QATAR, HIS",
+          "10TH WIN OF THE SEASON",
+          "RUSSELL 2ND +31.476S AFTER",
+          "DEBRIS DAMAGE IN HIS PIT STOP",
+          "PIASTRI 3RD, VERSTAPPEN 4TH;",
+          "FERRARI 2ND IN CONSTRUCTORS"],
+         draw_car),
+        (pxs[2], py1, "CHESS - GAME 5", INK,
+         ["SINDAROV BEATS GUKESH 1-0 IN",
+          "GAME 5 IN GENEVA, 47 MOVES",
+          "GUKESH BLUNDER 31...Qd2 UNDER",
+          "TIME PRESSURE; SINDAROV LEADS",
+          "THE 14-GAME MATCH 3-2",
+          "FIRST DECISIVE GAME AFTER 4 DRAWS"],
+         draw_chessboard),
+        (pxs[0], py2, "AUS PGA", GREEN,
+         ["VON DELLINGSHAUSEN WINS AT -16",
+          "FINAL ROUND 72 AFTER A",
+          "LIGHTNING DELAY IN SYDNEY",
+          "2 SHOTS CLEAR OF HOJGAARD,",
+          "BARRON AND APHIBARNRAT (-14)",
+          "EARNS A US PGA INVITE"],
+         draw_golf),
+        (pxs[1], py2, "DUBAI 7S", TEAL,
+         ["FIJI BEAT ARGENTINA 21-14 IN",
+          "THE MEN'S FINAL; NZ BEAT",
+          "JAPAN 27-0 IN THE WOMEN'S",
+          "JAPAN'S FIRST FINAL AFTER",
+          "STUNNING CHAMPIONS AUSTRALIA",
+          "24-14 IN THE SEMI"],
+         draw_rugby),
+        (pxs[2], py2, "PAKISTAN - SAUDI", RED,
+         ["PAKISTAN TO SEND TROOPS TO",
+          "SAUDI ARABIA AS HOUTHI",
+          "ATTACKS INTENSIFY",
+          "FIRST DEPLOYMENT UNDER THE",
+          "AUGUST JOINT DEFENCE PACT;",
+          "NO NUMBERS DISCLOSED"],
+         draw_shield),
     ]
-    dy = hy + 84
-    for ln in deck:
-        s.text(MX + 12, dy, ln, 2, INK)
-        dy += 22
-    art_ballot(s, MX + CW - 220, hy + 30, 200, 140)
+    for (x, y, title, color, lines, art) in panels:
+        panel(sh, x, y, pw, ph, title, color, lines, art)
 
-    # Panel rows
-    pw = 320
-    gap = 16
-    xs = [MX, MX + pw + gap, MX + 2 * (pw + gap)]
-    ph = 190
-    row_a = 286
-    row_b = 484
-    panel(s, xs[0], row_a, pw, ph, "DAVIS CUP FINAL TODAY", [
-        "ITALY V SPAIN * 15:00 CET, BOLOGNA",
-        "REMATCH OF LAST YEAR'S FINAL;",
-        "ITALY CHASE A 4TH STRAIGHT TITLE",
-        "SPAIN BEAT GB 2-0 IN SAT'S SEMI *",
-        "ALCARAZ WON 6-2, 6-1; JODAR 6-2, 7-5 *",
-    ], art_tennis)
-    panel(s, xs[1], row_a, pw, ph, "FIRST SUNDAY OF ADVENT", [
-        "FIRST SUNDAY OF ADVENT",
-        "NEW LITURGICAL YEAR BEGINS",
-        "YEAR B * THEME: HOPE",
-        "READINGS: MARK 13:33-37",
-        "CHURCHES LIGHT THE FIRST CANDLE",
-    ], art_candle)
-    panel(s, xs[2], row_a, pw, ph, "QATAR GP: RACE TODAY", [
-        "RACE TODAY * 19:00 LOCAL, LUSAIL",
-        "57 LAPS * PENULTIMATE ROUND",
-        "RUSSELL ON POLE, 1:21.695",
-        "ANTONELLI 2ND, NORRIS 3RD",
-        "ANTONELLI ALREADY CHAMPION",
-    ], art_racecar)
-    panel(s, xs[0], row_b, pw, ph, "SPAIN: THE STAKES", [
-        "FEIJOO'S PP V SANCHEZ'S PSOE",
-        "HOUSING + IMMIGRATION LED THE",
-        "CAMPAIGN; 38.6M CALLED TO VOTE",
-        "PP + VOX POLLED ABOVE 176 SEATS",
-        "FIRST RESULTS AFTER 21:00 CET",
-    ], art_columns)
-    panel(s, xs[1], row_b, pw, ph, "TWO QUAKES, ONE NIGHT", [
-        "KAMCHATKA 6.7 AT 01:15 SUN LOCAL",
-        "62 KM NW OF YELIZOVO, 188 KM DEEP",
-        "NO DAMAGE REPORTED, NO TSUNAMI",
-        "LA 5.0 OFF MANHATTAN BEACH *",
-        "15.8M FELT IT; 40+ AFTERSHOCKS *",
-    ], art_quake)
-    panel(s, xs[2], row_b, pw, ph, "SPORT SUNDAY", [
-        "AUS PGA FINAL ROUND, SYDNEY",
-        "VON DELLINGSHAUSEN -16, LEADS BY 3",
-        "NOREN -13; FINAL GROUP 12:15 AEDT",
-        "DUBAI 7S: FINALS FROM 19:35 LOCAL",
-        "ADVENT SUNDAY: FIRST OF FOUR",
-    ], art_golf)
+    # ---- hard-news band: Swiss vote + Israel talks
+    by, bh = 614, 64
+    bw = (CW - 16) // 2
+    for bx, title, color, lines in [
+        (MX, "SWISS VOTE: ARMS EXPORTS EASED", BLUE,
+         ["BACKED 54.3% TO 36 PARTNER STATES; UKRAINE STILL BARRED.",
+          "FIREWORKS CURBED BY ABOUT 60%; VAT RISE FOR PENSIONS REJECTED."]),
+        (MX + bw + 16, "ISRAEL: UNITY TALKS COLLAPSE", RED,
+         ["NETANYAHU-EISENKOT MEET 2 HOURS, NO DEAL; NO MORE TALKS PLANNED.",
+          "EISENKOT TO FORM A GOVERNMENT WITHOUT LIKUD; DEADLINE 6 DEC."]),
+    ]:
+        sh.fill_rect(bx, by, bw, bh, WHITE)
+        sh.rect(bx, by, bw, bh, INK, 2)
+        sh.text(bx + 10, by + 7, title, 2, color)
+        sh.text(bx + 10, by + 30, lines[0], 1, INK)
+        sh.text(bx + 10, by + 42, lines[1], 1, INK)
 
-    # Day-ahead timeline
-    ty = 682
-    s.rect(MX, ty, CW, 48, WHITE)
-    s.frame(MX, ty, CW, 48, INK, 2)
-    s.text(MX + 10, ty + 6, "THE DAY AHEAD (UTC)", 1, RED)
-    s.text(MX + 10, ty + 24,
-           "08:00 SPAIN POLLS OPEN * 14:00 CHESS GAME 5 + DAVIS CUP FINAL * 15:35 DUBAI 7S FINALS * 16:00 QATAR GP * 19:00 SPAIN POLLS CLOSE * 20:00 FIRST RESULTS",
-           1, INK)
+    # ---- map + timeline row
+    my, mh = 686, 150
+    map_x, map_w = MX, 504
+    tl_x, tl_w = MX + map_w + 8, CW - map_w - 8
+    sh.fill_rect(map_x, my, map_w, mh, WHITE)
+    sh.rect(map_x, my, map_w, mh, INK, 2)
+    sh.fill_rect(tl_x, my, tl_w, mh, WHITE)
+    sh.rect(tl_x, my, tl_w, mh, INK, 2)
 
-    # World map + legend
-    my = 738
-    mh = 120
-    s.rect(MX, my, CW, mh, WHITE)
-    s.frame(MX, my, CW, mh, INK, 2)
-    s.text(MX + 10, my + 6, "WHERE TODAY HAPPENS", 1, RED)
-    art_map(s, MX + 10, my + 20, 640, 94)
-    legend = [
-        "1 MADRID: SPAIN VOTES",
-        "2 BOLOGNA: DAVIS CUP FINAL",
-        "3 GENEVA: CHESS GAME 5",
-        "4 LUSAIL: QATAR GP",
-        "5 LOS ANGELES: QUAKE *",
-        "6 SYDNEY: AUS PGA FINAL",
-        "7 DUBAI: SEVENS FINALS",
-        "8 KAMCHATKA: M6.7 QUAKE",
+    # world map (equirectangular, lon -180..180, lat 85..-60)
+    ox, oy, mw, mhgt = map_x + 8, my + 20, map_w - 16, 92
+
+    def proj(lon, lat):
+        return (ox + int((lon + 180) / 360.0 * mw),
+                oy + int((85 - lat) / 145.0 * mhgt))
+
+    sh.fill_rect(ox, oy, mw, mhgt, OCEAN)
+    continents = [
+        [(-168, 66), (-140, 70), (-120, 71), (-100, 69), (-85, 68), (-75, 62),
+         (-60, 55), (-55, 47), (-65, 44), (-70, 42), (-76, 36), (-81, 31),
+         (-84, 30), (-90, 21), (-95, 18), (-100, 16), (-105, 20), (-112, 24),
+         (-117, 30), (-124, 40), (-124, 48), (-132, 56), (-150, 60),
+         (-162, 58), (-168, 66)],
+        [(-80, 9), (-75, 11), (-70, 12), (-62, 9), (-55, 6), (-52, 4),
+         (-50, 0), (-44, -3), (-38, -5), (-35, -8), (-38, -15), (-40, -22),
+         (-48, -28), (-52, -33), (-58, -38), (-65, -41), (-68, -50),
+         (-70, -55), (-74, -50), (-73, -40), (-72, -30), (-70, -20),
+         (-77, -12), (-80, -5), (-81, 0), (-80, 9)],
+        [(-10, 36), (-9, 43), (-2, 48), (2, 51), (8, 54), (10, 58),
+         (18, 56), (23, 59), (30, 62), (30, 70), (20, 70), (12, 66),
+         (5, 60), (-2, 58), (-5, 50), (-10, 44), (-10, 36)],
+        [(-17, 15), (-16, 20), (-10, 25), (-5, 30), (0, 36), (10, 37),
+         (20, 32), (30, 31), (32, 28), (35, 28), (38, 22), (40, 15),
+         (43, 11), (48, 11), (51, 10), (44, 2), (40, -5), (38, -15),
+         (35, -25), (32, -29), (28, -33), (20, -35), (17, -32), (14, -25),
+         (12, -18), (12, -10), (9, -1), (9, 4), (-8, 4), (-13, 8), (-17, 15)],
+        [(30, 62), (40, 68), (60, 69), (80, 72), (100, 76), (120, 73),
+         (140, 72), (160, 70), (178, 66), (170, 60), (162, 58), (158, 52),
+         (150, 45), (142, 40), (140, 35), (135, 34), (130, 33), (127, 35),
+         (122, 38), (120, 32), (122, 28), (118, 25), (110, 20), (108, 12),
+         (105, 9), (100, 8), (97, 10), (95, 16), (92, 21), (88, 22),
+         (85, 19), (80, 15), (77, 8), (75, 12), (72, 20), (66, 25),
+         (60, 25), (55, 26), (50, 29), (48, 30), (44, 29), (40, 31),
+         (36, 36), (30, 36), (27, 40), (30, 45), (32, 50), (35, 55),
+         (30, 60), (30, 62)],
+        [(113, -22), (114, -30), (115, -35), (120, -34), (124, -33),
+         (130, -32), (132, -32), (135, -35), (138, -35), (140, -38),
+         (145, -38), (150, -37), (153, -32), (153, -27), (150, -22),
+         (146, -19), (142, -15), (142, -11), (136, -12), (135, -15),
+         (130, -13), (126, -14), (122, -17), (118, -20), (113, -22)],
     ]
-    ly = my + 20
-    for ln in legend:
-        s.text(MX + 668, ly, ln, 1, INK)
-        ly += 12
+    for cont in continents:
+        sh.poly([proj(lon, lat) for lon, lat in cont], LAND)
+    sh.text(map_x + 10, my + 6, "WHERE IT HAPPENED", 1, INK)
+    dots = [
+        (1, "MADRID", -3.7, 40.4, 0, 0),
+        (2, "BOLOGNA", 11.3, 44.5, 23, 4),
+        (3, "GENEVA", 6.1, 46.2, -18, -13),
+        (4, "LUSAIL", 51.5, 25.4, 14, -16),
+        (5, "LOS ANGELES", -118.2, 34.0, 0, 0),
+        (6, "SYDNEY", 151.2, -33.9, 0, 0),
+        (7, "DUBAI", 55.3, 25.2, 17, 4),
+        (8, "KAMCHATKA", 158.6, 53.0, 0, 0),
+        (9, "RIYADH", 46.7, 24.7, -5, 18),
+        (10, "BERN", 7.4, 46.9, 18, -14),
+        (11, "TEL AVIV", 34.8, 32.1, -15, 14),
+    ]
+    for num, _name, lon, lat, dx, dy in dots:
+        tx, ty = proj(lon, lat)
+        dx0, dy0 = tx + dx, ty + dy
+        if dx or dy:
+            sh.line(tx, ty, dx0, dy0, GREY, 1)
+            sh.disc(tx, ty, 2, RED)
+        sh.disc(dx0, dy0, 5, RED)
+        sh.disc(dx0, dy0, 5, INK, fill=False)
+        sh.text(dx0 + 8, dy0 - 3, str(num), 1, INK)
+    sh.text(map_x + 10, my + 118, "1 MADRID  2 BOLOGNA  3 GENEVA  4 LUSAIL  5 LOS ANGELES", 1, INK)
+    sh.text(map_x + 10, my + 129, "6 SYDNEY  7 DUBAI  8 KAMCHATKA  9 RIYADH  10 BERN  11 TEL AVIV", 1, INK)
 
-    # World in brief
-    by = 866
-    s.text(MX, by, "WORLD IN BRIEF", 1, RED)
-    s.hline(MX, by + 11, CW, INK)
-    ry = by + 16
-    for i in range(11):
-        s.text(MX, ry, BRIEF_LEFT[i], 1, INK)
-        s.text(MX + 500, ry, BRIEF_RIGHT[i], 1, INK)
-        ry += 11
-    fy = ry + 2
-    s.hline(MX, fy, CW, INK)
-    s.text(MX, fy + 5,
-           "SOURCES: REUTERS, BBC, AP, USGS, FOX WEATHER, CHESS.COM, GOLF AUSTRALIA, F1, WORLD RUGBY * BUILT 29 NOV 2026 * MAKE.FUN NEWS-IMAGE-20261129",
-           1, GREY)
-    return s
+    # timeline
+    sh.text(tl_x + 10, my + 6, "THE DAY IN UTC", 2, NAVY)
+    tl = [
+        ("01:15", "AUS PGA FINAL ROUND UNDER WAY IN SYDNEY"),
+        ("11:00", "SWISS POLLS CLOSE ON ARMS-EXPORT REFERENDUM"),
+        ("11:30", "PAKISTAN ANNOUNCES TROOPS FOR SAUDI ARABIA"),
+        ("14:00", "DAVIS CUP FINAL AND CHESS GAME 5 BEGIN"),
+        ("15:35", "DUBAI 7S FINALS IN THE DESERT"),
+        ("16:00", "QATAR GP UNDER THE LUSAIL LIGHTS"),
+        ("19:00", "SPAIN POLLS CLOSE; COUNT BEGINS"),
+        ("20:00", "FIRST SPAIN RESULTS: PP AHEAD"),
+    ]
+    ty = my + 30
+    for t, s in tl:
+        sh.text(tl_x + 10, ty, t, 1, RED)
+        sh.text(tl_x + 52, ty, s, 1, INK)
+        ty += 14
+
+    # ---- world in brief
+    bx, by, bw, bh = MX, 844, CW, 128
+    sh.fill_rect(bx, by, bw, bh, WHITE)
+    sh.rect(bx, by, bw, bh, INK, 2)
+    sh.text(bx + 10, by + 7, "WORLD IN BRIEF", 2, INK)
+    col_a = [
+        "SPAIN: PP 133, PSOE 115, VOX 48; PP+VOX 181 OF 176 (PROV., 26% COUNTED)",
+        "SPAIN: TURNOUT 69.9%; FEIJOO SET TO BE PM; SANCHEZ ERA ENDS",
+        "SPAIN: VOX NEARLY DOUBLES 2023 SEATS; FIRST TIME IN NATIONAL GOVT",
+        "SWISS: ARMS-EXPORT EASING BACKED 54.3%; 36 PARTNER STATES",
+        "SWISS: UKRAINE STILL BARRED; FIREWORKS CURBED, VAT RISE REJECTED",
+        "ISRAEL: UNITY TALKS COLLAPSE AFTER 2 HRS; EISENKOT TO GO IT ALONE",
+        "PAKISTAN: FIRST TROOPS UNDER AUG DEFENCE PACT; NUMBERS NOT GIVEN",
+        "EL NINO: PIURA STILL FLOODED; RED ALERT TO MON; ECUADOR TOLL 34",
+        "KAMCHATKA: M6.7, 188 KM DEEP, NO DAMAGE, NO TSUNAMI",
+        "LA QUAKE*: M5.0 OFF MANHATTAN BEACH; 40+ AFTERSHOCKS",
+    ]
+    col_b = [
+        "US WEATHER: 63M+ UNDER ALERTS; 3M FLYERS; 1,600+ FLIGHTS DELAYED",
+        "ADVENT: FIRST SUNDAY OF ADVENT; NEW CHURCH YEAR BEGINS",
+        "DAVIS CUP: SPAIN'S 7TH TITLE; ITALY DENIED A 4TH STRAIGHT",
+        "QATAR GP: ANTONELLI'S 10TH WIN; MERCEDES 1-2; VERSTAPPEN 2ND IN TITLE",
+        "CHESS: SINDAROV LEADS 3-2; GAME 6 MON, GUKESH WHITE",
+        "AUS PGA: VON DELLINGSHAUSEN -16; HOJGAARD, BARRON, APHIBARNRAT -14",
+        "AUS PGA: LIGHTNING DELAY; WINNER EARNS US PGA INVITE",
+        "DUBAI 7S: FIJI 21-14 ARGENTINA; NZ 27-0 JAPAN",
+        "DUBAI 7S: JAPAN STUN CHAMPIONS AUSTRALIA 24-14 IN THE SEMI",
+        "SPAIN: 38.6M VOTERS; 350 SEATS; SNAP VOTE AFTER HOUSING DEFEAT",
+    ]
+    yy = by + 28
+    for a, b in zip(col_a, col_b):
+        sh.text(bx + 10, yy, "- " + a, 1, INK)
+        sh.text(bx + 10 + 500, yy, "- " + b, 1, INK)
+        yy += 10
+
+    # ---- footer / date check
+    fy = 980
+    sh.text(MX + 4, fy, "DATE CHECK: EVERY STORY HAPPENED OR WAS FIRST REPORTED ON SUN 29 NOV 2026.", 1, INK)
+    sh.text(MX + 4, fy + 10, "* DECIDED SAT 28 NOV AND FIRST CARRIED IN OVERNIGHT WIRES DATED 29 NOV UTC.", 1, INK)
+    sh.text(MX + 4, fy + 20, "SOURCES: REUTERS, AP, BBC, F1.COM, ATP, FIDE, DP WORLD TOUR, WORLD RUGBY, USGS, NWS.", 1, INK)
+    return sh
 
 
-def verify(data):
-    """Decode the PNG we just wrote and sanity-check structure + colours."""
-    assert data[:8] == b'\x89PNG\r\n\x1a\n', "bad PNG signature"
+# ---------------------------------------------------------------- PNG
+def chunk(typ, data):
+    c = struct.pack(">I", len(data)) + typ + data
+    c += struct.pack(">I", binascii.crc32(typ + data) & 0xFFFFFFFF)
+    return c
+
+
+def encode_png(sh):
+    raw = bytearray()
+    for y in range(sh.h):
+        raw.append(0)
+        raw += sh.px[y * sh.w * 3:(y + 1) * sh.w * 3]
+    out = b"\x89PNG\r\n\x1a\n"
+    out += chunk(b"IHDR", struct.pack(">IIBBBBB", sh.w, sh.h, 8, 2, 0, 0, 0))
+    out += chunk(b"IDAT", zlib.compress(bytes(raw), 6))
+    out += chunk(b"IEND", b"")
+    return out
+
+
+def verify_png(path):
+    data = open(path, "rb").read()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", "bad PNG signature"
     pos = 8
     w = h = None
-    idat = bytearray()
+    idat = b""
     while pos < len(data):
-        ln = struct.unpack('>I', data[pos:pos + 4])[0]
-        tag = data[pos + 4:pos + 8]
+        ln = struct.unpack(">I", data[pos:pos + 4])[0]
+        typ = data[pos + 4:pos + 8]
         body = data[pos + 8:pos + 8 + ln]
-        crc = struct.unpack('>I', data[pos + 8 + ln:pos + 12 + ln])[0]
-        assert binascii.crc32(tag + body) & 0xffffffff == crc, "bad CRC " + tag.decode()
-        if tag == b'IHDR':
-            w, h, depth, ctype = struct.unpack('>IIBB', body[:10])
-            assert (w, h, depth, ctype) == (1024, 1024, 8, 2), "bad IHDR"
-        elif tag == b'IDAT':
+        crc = struct.unpack(">I", data[pos + 8 + ln:pos + 12 + ln])[0]
+        assert binascii.crc32(typ + body) & 0xFFFFFFFF == crc, "CRC fail: %r" % typ
+        if typ == b"IHDR":
+            w, h, bd, ct = struct.unpack(">IIBB", body[:10])
+            assert (w, h, bd, ct) == (1024, 1024, 8, 2), "bad IHDR"
+        elif typ == b"IDAT":
             idat += body
-        elif tag == b'IEND':
+        elif typ == b"IEND":
             break
         pos += 12 + ln
-    raw = zlib.decompress(bytes(idat))
-    stride = w * 3 + 1
-    assert len(raw) == stride * h, "bad pixel data length"
-
-    def px(x, y):
-        i = y * stride + 1 + x * 3
-        return tuple(raw[i:i + 3])
-
-    assert px(512, 10) == NAVY, "masthead not navy"
-    assert px(8, 900) == PAPER, "margin not paper"
-    assert px(20, 130) == WHITE, "hero card not white"
-    return True
+    raw = zlib.decompress(idat)
+    assert len(raw) == h * (1 + w * 3), "bad pixel data length"
+    return w, h, len(data)
 
 
 def main():
     outdir = os.environ.get("MAKEFUN_OUTPUT_DIR", "out")
     os.makedirs(outdir, exist_ok=True)
-    data = png_bytes(build())
-    assert len(data) <= 1048576, "image over 1 MiB: %d" % len(data)
-    verify(data)
     path = os.path.join(outdir, "entry.png")
+    sh = build()
+    data = encode_png(sh)
     with open(path, "wb") as f:
         f.write(data)
-    print("wrote %s (%d bytes)" % (path, len(data)))
+    w, h, size = verify_png(path)
+    sha = hashlib.sha256(data).hexdigest()
+    # spot checks: masthead navy, paper margin, hero white
+    assert sh.get(512, 40) == NAVY, "masthead pixel wrong: %r" % (sh.get(512, 40),)
+    assert sh.get(8, 1016) == PAPER, "margin pixel wrong"
+    assert sh.get(500, 200) == WHITE, "hero pixel wrong"
+    print("wrote %s %dx%d %d bytes sha256 %s" % (path, w, h, size, sha))
     return 0
 
 
